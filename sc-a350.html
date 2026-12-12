@@ -452,6 +452,14 @@
                 padding: 5mm !important;
             }
             
+                        /* two-page split printing */
+            .page-controls { display: none !important; }
+            body.split-mode { height: auto !important; }
+            body.split-mode .container { height: auto !important; }
+            .chart-page { margin-bottom: 0; }
+            .chart-page + .chart-page { border-top: none; padding-top: 0; break-before: page; page-break-before: always; }
+            body.split-mode.landscape-print .container { transform: none !important; width: 100% !important; height: auto !important; }
+            body.split-mode.landscape-print .chart-page { transform: none !important; width: 100% !important; }
             .control-bar {
                 display: none;
             }
@@ -523,21 +531,38 @@
                 min-height: 60px !important;
             }
         }
+
+        /* ===== Two-page split (rows split into independent pages) ===== */
+        .chart-page { margin-bottom: 18px; }
+        .chart-page + .chart-page { border-top: 2px dashed #999; padding-top: 12px; }
+        .page-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; background: #eef1f4; border: 1px solid #cfd6dd; border-radius: 6px; padding: 6px 10px; margin: 0 0 8px 0; font-size: 13px; font-family: Arial, sans-serif; color: #222; }
+        .page-controls .page-title { font-weight: 700; }
+        .page-controls label { display: flex; align-items: center; gap: 6px; }
+        .page-controls input[type=range] { width: 110px; }
+        .split-option .toggle-switch { margin: 0; }
     </style>
 </head>
 <body>
     <!-- Control Bar -->
     <div class="control-bar">
-        <div class="control-group">
+        <div class="control-group global-view-control">
             <label for="fontSizeSlider">Font Size:</label>
             <input type="range" id="fontSizeSlider" class="font-slider" min="8" max="20" value="12" step="1">
             <span id="fontSizeValue" class="font-value">12px</span>
         </div>
         
-        <div class="control-group">
+        <div class="control-group global-view-control">
             <label for="aftViewToggle">Aft View:</label>
             <label class="toggle-switch">
                 <input type="checkbox" id="aftViewToggle" onchange="toggleAftView()">
+                <span class="toggle-slider"></span>
+            </label>
+        </div>
+        
+        <div class="control-group split-option">
+            <label for="splitToggle">Split into 2 pages:</label>
+            <label class="toggle-switch">
+                <input type="checkbox" id="splitToggle" onchange="toggleSplitPages(this.checked)">
                 <span class="toggle-slider"></span>
             </label>
         </div>
@@ -1203,33 +1228,34 @@
         }
 
         // Function to flip the seating arrangement for aft view (UPDATED for A350-MAH: seats A, D, F, H)
-        function toggleAftView() {
-            const toggle = document.getElementById('aftViewToggle');
-            const container = document.getElementById('seatContainer');
-            const rows = Array.from(document.querySelectorAll('.row'));
-            const header = document.querySelector('.header');
+        function toggleAftView(toggleEl, bodyEl) {
+            const toggle = toggleEl || document.getElementById('aftViewToggle');
+            const container = bodyEl || document.getElementById('seatContainer');
+            const rows = Array.from(container.querySelectorAll(':scope > .row'));
+            const header = container.querySelector(':scope > .header');
             
             // Update the state from checkbox
-            isAftView = toggle.checked;
+            const aft = toggle.checked;
+            if (!bodyEl) isAftView = aft;
             
             // Reverse the order of rows (excluding header)
             rows.reverse();
             
             // Clear the container and re-add rows in reverse order
             container.innerHTML = '';
-            container.appendChild(header);
+            if (header) container.appendChild(header);
             
             // Add rows in reverse order
             rows.forEach(row => {
                 // Clone the row to avoid reference issues
                 const clonedRow = row.cloneNode(true);
                 
-                if (!isAftView) {
+                if (!aft) {
                     // Remove aft-view classes (returning to forward view)
                     clonedRow.classList.remove('aft-view');
                     
                     // For A350-MAH: forward view order: A, gap, D, aisle, F, gap, H
-                    const seatBoxes = clonedRow.querySelectorAll('.seat-box');
+                    const seatBoxes = sortedSeatBoxes(clonedRow);
                     const children = Array.from(clonedRow.children);
                     
                     // Remove all children
@@ -1253,7 +1279,7 @@
                     clonedRow.classList.add('aft-view');
                     
                     // For A350-MAH aft view: H, gap, F, aisle, D, gap, A
-                    const seatBoxes = clonedRow.querySelectorAll('.seat-box');
+                    const seatBoxes = sortedSeatBoxes(clonedRow);
                     const children = Array.from(clonedRow.children);
                     
                     // Remove all children
@@ -1278,31 +1304,34 @@
             });
             
             // Re-apply font size adjustments
-            adjustFontSize(currentFontSize);
+            { const pg = bodyEl ? bodyEl.parentElement : null;
+              adjustFontSize(pg ? (parseInt(pg.dataset.font, 10) || currentFontSize) : currentFontSize, pg || undefined); }
         }
 
         // Function to adjust font sizes dynamically
-        function adjustFontSize(fontSize) {
+        function adjustFontSize(fontSize, scope) {
+            const root = scope || document;
             // Store current font size
-            currentFontSize = fontSize;
+            if (scope) { scope.dataset.font = fontSize; } else { currentFontSize = fontSize; }
             
             // Update display
-            document.getElementById('fontSizeValue').textContent = fontSize + 'px';
+            const valueEl = scope ? scope.querySelector('.page-font-value') : document.getElementById('fontSizeValue');
+            if (valueEl) valueEl.textContent = fontSize + 'px';
             
             // Set the base body font size - this controls all em-based sizes
-            document.body.style.fontSize = fontSize + 'px';
+            (scope || document.body).style.fontSize = fontSize + 'px';
             
             // Calculate scale factor (base is 12px)
             const scale = fontSize / 12;
             
             // Adjust row spacing
-            const rows = document.querySelectorAll('.row');
+            const rows = root.querySelectorAll('.row');
             rows.forEach(row => {
                 row.style.marginBottom = (5 * scale) + 'px';
             });
             
             // Adjust seat boxes - make them taller for larger text (for both empty and occupied seats)
-            const seatBoxes = document.querySelectorAll('.seat-box');
+            const seatBoxes = root.querySelectorAll('.seat-box');
             seatBoxes.forEach(box => {
                 box.style.minHeight = (65 * scale) + 'px';
                 
@@ -1340,7 +1369,7 @@
             });
             
             // Adjust border thickness for better visibility
-            document.querySelectorAll('.seat-box').forEach(box => {
+            root.querySelectorAll('.seat-box').forEach(box => {
                 if (box.classList.contains('tier-emer') || box.classList.contains('tier-plat')) {
                     box.style.borderWidth = (2 * scale) + 'px';
                 } else {
@@ -1348,7 +1377,7 @@
                 }
             });
             
-            document.querySelectorAll('.name-line.title-line, .name-line.firstname-line, .field-line.meal-line').forEach(line => {
+            root.querySelectorAll('.name-line.title-line, .name-line.firstname-line, .field-line.meal-line').forEach(line => {
                 line.style.borderBottomWidth = (0.5 * scale) + 'px';
             });
         }
@@ -1480,6 +1509,104 @@
             // Load passenger data
             loadPassengerData();
         });
+
+
+        // ===== Two-page split =====
+        // Splits the chart at SPLIT_AFTER_ROW. Each page has its own font size and aft view.
+        const SPLIT_AFTER_ROW = 8;
+
+        // Seat boxes of a row in fixed A->K order, whatever their current DOM order
+        function sortedSeatBoxes(rowEl) {
+            const rank = l => 'ACDEFGHJK'.indexOf(l);
+            return Array.from(rowEl.querySelectorAll('.seat-box')).sort((a, b) =>
+                rank(a.getAttribute('data-seat').slice(-1)) - rank(b.getAttribute('data-seat').slice(-1)));
+        }
+
+        function rowNumberOf(rowEl) {
+            const sb = rowEl.querySelector('.seat-box');
+            return sb ? parseInt(sb.getAttribute('data-seat'), 10) : NaN;
+        }
+
+        function buildChartPage(pageNo, rows, headerEl) {
+            const nums = rows.map(rowNumberOf).filter(n => !isNaN(n));
+            const label = nums.length ? `Rows ${Math.min(...nums)}\u2013${Math.max(...nums)}` : '';
+            const page = document.createElement('section');
+            page.className = 'chart-page';
+            page.dataset.page = pageNo;
+            page.dataset.font = currentFontSize;
+
+            const controls = document.createElement('div');
+            controls.className = 'page-controls';
+            controls.innerHTML =
+                `<span class="page-title">Page ${pageNo} \u00b7 ${label}</span>` +
+                `<label>Font Size: <input type="range" class="page-font-slider" min="8" max="20" step="1" value="${currentFontSize}"> <span class="page-font-value">${currentFontSize}px</span></label>` +
+                `<label>Aft View: <span class="toggle-switch"><input type="checkbox" class="page-aft-toggle"><span class="toggle-slider"></span></span></label>`;
+            page.appendChild(controls);
+
+            const body = document.createElement('div');
+            body.className = 'page-body';
+            body.appendChild(headerEl);
+            rows.forEach(r => body.appendChild(r));
+            page.appendChild(body);
+
+            controls.querySelector('.page-font-slider').addEventListener('input', function (e) {
+                adjustFontSize(parseInt(e.target.value, 10), page);
+            });
+            controls.querySelector('.page-aft-toggle').addEventListener('change', function (e) {
+                toggleAftView(e.target, body);
+            });
+            return page;
+        }
+
+        function toggleSplitPages(on) {
+            const container = document.getElementById('seatContainer');
+            const splitBox = document.getElementById('splitToggle');
+            const globalGroups = document.querySelectorAll('.global-view-control');
+
+            if (on) {
+                // Always start from forward view so row order is predictable
+                const aft = document.getElementById('aftViewToggle');
+                if (aft && aft.checked) { aft.checked = false; toggleAftView(); }
+
+                const header = container.querySelector(':scope > .header');
+                const rows = Array.from(container.querySelectorAll(':scope > .row'));
+                const first = rows.filter(r => rowNumberOf(r) <= SPLIT_AFTER_ROW);
+                const second = rows.filter(r => rowNumberOf(r) > SPLIT_AFTER_ROW);
+
+                const header2 = header.cloneNode(true);   // page 2 repeats flight header + summary line
+                header2.removeAttribute('id');
+                header2.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+
+                container.innerHTML = '';
+                container.appendChild(buildChartPage(1, first, header));
+                container.appendChild(buildChartPage(2, second, header2));
+                container.querySelectorAll('.chart-page').forEach(p => adjustFontSize(currentFontSize, p));
+
+                document.body.classList.add('split-mode');
+                globalGroups.forEach(g => g.style.display = 'none');
+            } else {
+                const pages = Array.from(container.querySelectorAll(':scope > .chart-page'));
+                const rows = [];
+                let header = null;
+                pages.forEach((p, i) => {
+                    const body = p.querySelector('.page-body');
+                    const t = p.querySelector('.page-aft-toggle');
+                    if (t && t.checked) { t.checked = false; toggleAftView(t, body); } // back to forward view
+                    if (i === 0) header = body.querySelector(':scope > .header');
+                    body.querySelectorAll(':scope > .row').forEach(r => rows.push(r));
+                });
+                container.innerHTML = '';
+                if (header) container.appendChild(header);
+                rows.forEach(r => container.appendChild(r));
+
+                document.body.classList.remove('split-mode');
+                globalGroups.forEach(g => g.style.display = '');
+                const slider = document.getElementById('fontSizeSlider');
+                adjustFontSize(slider ? parseInt(slider.value, 10) : currentFontSize);
+            }
+            if (splitBox) splitBox.checked = !!on;
+        }
+        window.toggleSplitPages = toggleSplitPages;
 
         // Expose adjustFontSize for external use if needed
         window.adjustFontSize = adjustFontSize;

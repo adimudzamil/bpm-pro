@@ -1,8 +1,8 @@
 // Service Worker for BPM Pro PWA
 // Version 4.0 - Offline-first caching strategy
 
-const CACHE_NAME = 'bpm-pro-v4.0';
-const RUNTIME_CACHE = 'bpm-pro-runtime-v4.0';
+const CACHE_NAME = 'bpm-pro-v4.0.5';
+const RUNTIME_CACHE = 'bpm-pro-runtime-v4.0.5';
 
 // Files to cache on install
 const PRECACHE_URLS = [

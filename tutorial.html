@@ -674,6 +674,20 @@
             </div>
             
             <div class="problem" onclick="toggleSolution(this)">
+                <strong>"A passenger is missing from the business class seat chart"</strong>
+                <div class="solution">
+                    <strong>Fix:</strong> The business class seat chart goes by the <strong>seat</strong>, not the CLS column. Any passenger seated in a business seat is shown, even if the CLS is C, blank, or Y (for example a last-minute upgrade). If a name is still missing, check that the seat really is a business seat for that aircraft (for example, on the A359 only 8A is a business seat in row 8) and that the seat number was copied from the manifest.
+                </div>
+            </div>
+            
+            <div class="problem" onclick="toggleSolution(this)">
+                <strong>"I want to split the A350 / A359 seat chart into two pages"</strong>
+                <div class="solution">
+                    <strong>Fix:</strong> Open the business class seat chart and turn on <strong>"Split into 2 pages"</strong> in the top control bar. A359: page 1 is rows 2-8 and page 2 is rows 9-11. A350: page 1 is rows 1-8 and page 2 is rows 9-10. Each page has its own <strong>Font Size</strong> slider and <strong>Aft View</strong> switch, and page 2 repeats the flight header and summary line. Each page prints on its own sheet (portrait is recommended). Turn the switch off to put the chart back together. The choice is not remembered, so switch it on each time you need it.
+                </div>
+            </div>
+            
+            <div class="problem" onclick="toggleSolution(this)">
                 <strong>"The page reloads and I lose my data"</strong>
                 <div class="solution">
                     <strong>Fix:</strong> Use "Download Offline Version" button to save a local copy. Then you can use it without internet and your data won't be lost.
@@ -719,6 +733,11 @@
                 <div class="tip-item">
                     <h4>✅ Large Fonts</h4>
                     <p>Use "Landscape Mode" when printing large fonts (12px+)</p>
+                </div>
+                
+                <div class="tip-item">
+                    <h4>✅ Split Chart (A350 / A359)</h4>
+                    <p>Use "Split into 2 pages" so the rear business rows get their own font size and aft view</p>
                 </div>
                 
                 <div class="tip-item">

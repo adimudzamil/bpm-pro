@@ -291,6 +291,36 @@
             </div>
         </div>
         
+        <!-- NEW: Version 4.0.5 - Seat-based business chart + A350/A359 two-page split -->
+        <div class="version">
+            <h3>📄 Version 4.0.5 - Missing Names Fix &amp; A350/A359 Two-Page Split</h3>
+            <div class="date">Released: 12 December 2026</div>
+
+            <div class="fix">
+                <span class="fix-badge">BUG FIX</span>
+                <strong>Passengers with CLS other than J/Y now appear in the business seat chart</strong>
+                <ul>
+                    <li>Passengers with CLS “C”, or a blank CLS, were skipped even though their seat was in business class</li>
+                    <li>The business seat chart now goes by the seat: any passenger seated in a business seat is shown, whatever the CLS</li>
+                    <li>Last-minute upgrades (CLS stays Y) are shown in their business seat</li>
+                    <li>Seats that are not business seats (for example 8K on the A359) are still left out</li>
+                    <li>Turning Aft View off now returns seats to A→K order correctly (A350 &amp; A359)</li>
+                </ul>
+            </div>
+
+            <div class="feature">
+                <span class="feature-badge">FEATURE</span>
+                <strong>Split the A350 / A359 seat chart into two pages</strong>
+                <ul>
+                    <li>New “Split into 2 pages” switch in the control bar (off by default, not remembered)</li>
+                    <li>A359: page 1 = rows 2–8, page 2 = rows 9–11. A350: page 1 = rows 1–8, page 2 = rows 9–10</li>
+                    <li>Each page has its own Font Size slider and Aft View switch</li>
+                    <li>Page 2 repeats the flight header and summary line</li>
+                    <li>Prints one page per sheet. Switching the split off puts the chart back together</li>
+                </ul>
+            </div>
+        </div>
+
         <!-- NEW: Version 4.0.4 - 737 Row 4 Toggle -->
         <div class="version">
             <h3>🪑 Version 4.0.4 - 737 Business Class Row 4 Toggle</h3>

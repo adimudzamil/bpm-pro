@@ -32,7 +32,7 @@
                     <span class="toggle-slider"></span>
                 </label>
                 <label class="help-toggle-label version-glow" for="toggleVersion">
-                    <span id="versionLabel">🔴</span> 1 Update 02/06/26
+                    <span id="versionLabel">🔴</span> 2 Updates 12/12/26
                 </label>
             </div>
             
@@ -620,7 +620,7 @@ function getEffectiveAircraftConfig(detectedType, flightInfo, passengers) {
         if (acft.startsWith('9MM') && ['X', 'L', 'V', 'F'].includes(acft[3])) {
             // Check if this is 737NR (Business Class extends to row 4)
             const hasRow4Business = passengers.some(p => {
-                if (p.seat && p.class === 'J') {
+                if (p.seat && isBizClass(p.class)) {
                     const rowNum = parseInt(p.seat.substring(0, 2));
                     return rowNum === 4;
                 }
@@ -859,12 +859,15 @@ showSuccess('First chart loaded successfully. You can now paste the second manif
         const CONFIG = {
             SEAT_PATTERN: /^\d{2}[A-K]$/i,
             PNR_PATTERN: /^[A-Z0-9]{6,7}$/i,
-            CLASS_PATTERN: /^[JY]$/i,
+            CLASS_PATTERN: /^[A-Z]$/i, // any single-letter cabin code (J, Y, C, ...)
             TITLES: ['MR', 'MS', 'MRS', 'MISS', 'MSTR', 'DATO', 'DATIN', 'DTUK', 'TSRI', 'MDM', 'DR', 'PROF'],
             TIERS: ['ELIT', 'PLAT', 'GOLD', 'RUBY', 'SLVR', 'BLUE', 'SAPH', 'EMER'],
             DOB_PATTERN: /^\d{1,2}\/\d{1,2}$/
         };
         
+        // Business-cabin class codes used only for 737NR row-4 detection and report sorting
+        function isBizClass(c) { return c === 'J' || c === 'C'; }
+
         const AIRCRAFT_CONFIGS = {
             '737NG': [{ name: 'B', start: 1, end: 3 }, { name: 'EY', start: 4, end: 31 }],
             '737MAX': [{ name: 'B', start: 1, end: 3 }, { name: 'EY', start: 4, end: 31 }],
@@ -1239,7 +1242,7 @@ showSuccess('First chart loaded successfully. You can now paste the second manif
                         if (['X', 'L', 'V', 'F'].includes(fourthChar)) {
                             // Check if this is 737NR (Business Class extends to row 4)
                             const hasRow4Business = passengers.some(p => {
-                                if (p.seat && p.class === 'J') {
+                                if (p.seat && isBizClass(p.class)) {
                                     const rowNum = parseInt(p.seat.substring(0, 2));
                                     return rowNum === 4;
                                 }
@@ -1376,21 +1379,23 @@ showSuccess('First chart loaded successfully. You can now paste the second manif
         
         // NEW: Business Class Seat Chart Functions
         function getBusinessClassPassengers(passengers, aircraftConfig) {
-            // Check if we have business class template for this aircraft
+            // Seat-based: a passenger is shown if their SEAT is a business seat for this aircraft.
+            // CLS is ignored (J, C, Y last-minute upgrades, or blank all qualify).
             const businessConfig = BUSINESS_CLASS_TEMPLATES[aircraftConfig];
             if (!businessConfig) {
                 return []; // No template available
             }
-            
+            const checkLetters = !String(businessConfig.template).includes('737');
             return passengers.filter(p => {
-                // Must have class J and seat assignment
-                if (p.class !== 'J' || !p.seat) return false;
-                
-                // Check if seat is in business class rows for this aircraft
+                if (!p.seat) return false;
                 const seatNumber = p.seat.toUpperCase();
-                const rowNum = parseInt(seatNumber.replace(/[A-Z]/g, ''));
-                
-                return businessConfig.businessRows.includes(rowNum);
+                const rowNum = parseInt(seatNumber.replace(/[A-Z]/g, ''), 10);
+                if (!businessConfig.businessRows.includes(rowNum)) return false;
+                if (checkLetters && businessConfig.seatMap && businessConfig.seatMap[String(rowNum)]) {
+                    const letter = seatNumber.slice(-1);
+                    return businessConfig.seatMap[String(rowNum)].includes(letter);
+                }
+                return true;
             });
         }
         
@@ -1989,7 +1994,7 @@ yesterday.setDate(yesterday.getDate() - 1);
                     i++;
                 }
                 
-                if (passenger.name && passenger.class) passengers.push(passenger);
+                if (passenger.name && (passenger.class || passenger.seat)) passengers.push(passenger); // keep pax with blank CLS if they hold a seat
             }
             
             return { flightInfo, passengers };
@@ -2190,7 +2195,7 @@ if (isDualChartMode || layoutStyle === 'dual-chart-737') {
                     }
                 } else {
                     filtered.sort((a, b) => {
-                        if (a.class !== b.class) return a.class === 'J' ? -1 : 1;
+                        if (isBizClass(a.class) !== isBizClass(b.class)) return isBizClass(a.class) ? -1 : 1;
                         if (!a.seat) return 1;
                         if (!b.seat) return -1;
                         return parseInt(a.seat) - parseInt(b.seat);
@@ -2508,24 +2513,7 @@ html += `</div>`;
             return mealDisplay;
         }
         // Helper function to get business class passengers for dual chart
-function getBusinessClassPassengers(passengers, aircraftConfig) {
-    // Check if we have business class template for this aircraft
-    const businessConfig = BUSINESS_CLASS_TEMPLATES[aircraftConfig];
-    if (!businessConfig) {
-        return []; // No template available
-    }
-    
-    return passengers.filter(p => {
-        // Must have class J and seat assignment
-        if (p.class !== 'J' || !p.seat) return false;
-        
-        // Check if seat is in business class rows for this aircraft
-        const seatNumber = p.seat.toUpperCase();
-        const rowNum = parseInt(seatNumber.replace(/[A-Z]/g, ''));
-        
-        return businessConfig.businessRows.includes(rowNum);
-    });
-}
+/* getBusinessClassPassengers is defined once above (seat-based). */
         // UPDATED: generateSeatChart with improved business class column selection
         function generateSeatChart(passengers, zone, aircraftConfig) {
             const seatMap = SEAT_MAPS[aircraftConfig];
